@@ -3,7 +3,7 @@ import { Octokit } from "@octokit/rest";
 import fs from "fs";
 import path from "path";
 import { z } from "zod";
-import { dataSchema } from "./utils/data-schema";
+import { dataSchema } from "../utils/data-schema";
 
 const TEMPLATES_DIR = path.join(process.cwd(), ".github", "ISSUE_TEMPLATE");
 
