@@ -1,36 +1,93 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { Plus, GitBranch } from "@lucide/svelte";
-  import {
-    apiBaseUrl,
-    type DataItem,
-    type DataListElement,
-  } from "../config/api";
-  import Application from "./Application.svelte";
+  import { GitBranch, Plus } from "@lucide/svelte";
+  import DockyardIcon from "$/assets/icon.webp";
   import {
     buildGitHubIssuePrefillUrl,
+    formatIssueTimeline,
     issueSchema,
+    offsetOf,
+    slugify,
+    toLocalInput,
     type IssueData,
   } from "$/lib/config/gh-automator";
-  import { types } from "../config/api";
+  import { getProgram, getPrograms, types } from "../config/api";
+  import Application from "./Application.svelte";
 
-  let mode = $state<"choose" | "new" | "edit">("choose");
-  let isLoading = $state(true);
-  let programs = $state<DataListElement[]>([]);
-  let selectedProgramId = $state("");
+  type Mode = "choose" | "new" | "edit";
+  type Run = { key: number; start: string; end: string };
+  type FormState = Omit<IssueData, "timeline">;
+  type TextField = Exclude<keyof FormState, "id" | "type" | "draft">;
 
-  type TimelineFormEntry = { key: string; start: string; end: string };
-  type FormState = Omit<IssueData, "timeline"> & {
-    timeline: TimelineFormEntry[];
-  };
+  const programs = getPrograms(new Date()).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
 
-  function newTimelineEntry(start = "", end = ""): TimelineFormEntry {
-    return { key: crypto.randomUUID(), start, end };
-  }
+  const fields: {
+    id: TextField;
+    label: string;
+    type: "text" | "url" | "textarea";
+    placeholder: string;
+    optional?: boolean;
+  }[] = [
+    { id: "name", label: "Name", type: "text", placeholder: "Summer of Baking" },
+    {
+      id: "description",
+      label: "Description",
+      type: "textarea",
+      placeholder: "One or two sentences about the program",
+    },
+    {
+      id: "ys",
+      label: "You ship",
+      type: "text",
+      placeholder: "Bake a new item every weekend",
+    },
+    { id: "ws", label: "We ship", type: "text", placeholder: "A cookbook" },
+    {
+      id: "slack-link",
+      label: "Slack channel link",
+      type: "url",
+      placeholder: "https://hackclub.slack.com/archives/…",
+    },
+    {
+      id: "slack-name",
+      label: "Slack channel name, without #",
+      type: "text",
+      placeholder: "summer-of-baking",
+    },
+    {
+      id: "website",
+      label: "Website",
+      type: "url",
+      placeholder: "https://…",
+      optional: true,
+    },
+  ];
 
-  const blankFormData: FormState = {
+  // Every UTC offset in use, most of them on the hour.
+  const offsets = [
+    ...Array.from({ length: 27 }, (_, i) => (i - 12) * 60),
+    -570,
+    -210,
+    -150,
+    210,
+    270,
+    330,
+    345,
+    390,
+    525,
+    570,
+    630,
+    765,
+  ]
+    .sort((a, b) => a - b)
+    .map((minutes) => {
+      const abs = Math.abs(minutes);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${minutes < 0 ? "-" : "+"}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+    });
+
+  const blankForm = (): FormState => ({
     id: "",
     name: "",
     type: "ysws",
@@ -38,344 +95,292 @@
     description: "",
     ys: "",
     ws: "",
-    website: null,
-    "slack-link": "https://hackclub.slack.com/archives/",
-    "slack-name": "channel-name",
-    timeline: [newTimelineEntry()],
-  };
-  // timezone options for timeline entries
-  const timezoneOptions = [
-    "-12:00",
-    "-11:00",
-    "-10:00",
-    "-09:00",
-    "-08:00",
-    "-07:00",
-    "-06:00",
-    "-05:00",
-    "-04:00",
-    "-03:00",
-    "-02:00",
-    "-01:00",
-    "+00:00",
-    "+01:00",
-    "+02:00",
-    "+03:00",
-    "+04:00",
-    "+05:00",
-    "+06:00",
-    "+07:00",
-    "+08:00",
-    "+09:00",
-    "+10:00",
-    "+11:00",
-    "+12:00",
-    "+13:00",
-    "+14:00",
-  ];
-  let timezone = $state<string>("-04:00");
-  let formData = $state<FormState>({ ...blankFormData });
-
-  type Field =
-    | {
-        id: keyof IssueData;
-        label: string;
-        type: "text" | "url" | "checkbox" | "textarea" | "input";
-      }
-    | {
-        id: keyof IssueData;
-        label: string;
-        type: "select";
-        options: string[];
-      };
-
-  const formFields: Field[] = [
-    { id: "name", label: "Name", type: "text" },
-    { id: "draft", label: "Draft", type: "checkbox" },
-    { id: "type", label: "Type", type: "select", options: types },
-    { id: "description", label: "Description", type: "textarea" },
-    { id: "ys", label: "YS", type: "text" },
-    { id: "ws", label: "WS", type: "text" },
-    { id: "slack-link", label: "Slack Link", type: "url" },
-    { id: "slack-name", label: "Slack Name", type: "text" },
-    { id: "website", label: "Website", type: "url" },
-  ];
-
-  onMount(() => {
-    const url = apiBaseUrl;
-    url.pathname = "/data.json";
-    fetch(url.toString())
-      .then((res) => res.json())
-      .then((data: DataListElement[]) => {
-        programs = data;
-        isLoading = false;
-      })
-      .catch((err) => {
-        console.error("Error fetching data:", err);
-        isLoading = false;
-      });
+    website: "",
+    "slack-link": "",
+    "slack-name": "",
   });
 
-  function resetForm(type: "new" | "edit" | "choose") {
-    formData = {
-      ...blankFormData,
-      timeline: [newTimelineEntry()],
+  let runKey = 0;
+  const newRun = (start = "", end = ""): Run => ({ key: runKey++, start, end });
+
+  let mode = $state<Mode>("choose");
+  let selectedId = $state("");
+  let form = $state(blankForm());
+  let runs = $state([newRun()]);
+  let offset = $state("-04:00");
+  let errors = $state<string[]>([]);
+  let issueUrl = $state("");
+
+  function reset(next: Mode) {
+    mode = next;
+    selectedId = "";
+    form = blankForm();
+    runs = [newRun()];
+    offset = "-04:00";
+    errors = [];
+    issueUrl = "";
+  }
+
+  function loadProgram() {
+    const id = selectedId;
+    reset("edit");
+
+    const program = getProgram(id);
+    if (!program) return;
+
+    selectedId = id;
+    form = {
+      id,
+      name: program.name,
+      type: program.type,
+      draft: program.draft,
+      description: program.description,
+      ys: program.ys,
+      ws: program.ws,
+      website: program.extern.website ?? "",
+      "slack-link": program.extern.slack.link,
+      "slack-name": program.extern.slack.name,
     };
-    selectedProgramId = "";
-    mode = type;
-  }
-
-  function handleProgramSelect(id: DataListElement["id"]) {
-    const url = apiBaseUrl;
-    url.pathname = `/data/${id}.json`;
-
-    fetch(url.toString())
-      .then(async (response) => await response.json())
-      .then((json: DataItem) => {
-        // convert ISO timestamps to date-only strings for date inputs
-        // convert ISO timestamps to datetime-local strings (YYYY-MM-DDTHH:mm)
-        const timelineEntries = json.timeline.map((e) =>
-          newTimelineEntry(e.start.slice(0, 16), e.end.slice(0, 16))
-        );
-        const parsed = issueSchema.parse({
-          id,
-          name: json.name,
-          type: [json.type],
-          draft: [json.draft],
-          description: json.description,
-          ys: json.ys,
-          ws: json.ws,
-          website: json.extern.website,
-          "slack-link": json.extern.slack.link,
-          "slack-name": json.extern.slack.name,
-          timeline: timelineEntries.map(({ start, end }) => ({ start, end })),
-        });
-        formData = { ...parsed, timeline: timelineEntries };
-      })
-      .catch((error) => {
-        console.error("Error fetching program data:", error);
-      });
-  }
-
-  function handleSave() {
-    const { timeline, ...issueFields } = formData;
-    const url = buildGitHubIssuePrefillUrl(
-      {
-        ...issueFields,
-        timeline: timeline.map(({ start, end }) => ({ start, end })),
-      },
-      timezone
+    offset = offsetOf(program.timeline[0].start);
+    runs = program.timeline.map((run) =>
+      newRun(toLocalInput(run.start, offset), toLocalInput(run.end, offset))
     );
-    window.open(url, "_blank");
   }
 
-  function addTimeline() {
-    formData.timeline = [...formData.timeline, newTimelineEntry()];
-  }
+  function save(event: SubmitEvent) {
+    event.preventDefault();
+    errors = [];
+    issueUrl = "";
 
-  function removeTimeline(index: number) {
-    if (formData.timeline.length > 1) {
-      formData.timeline = formData.timeline.filter((_, i) => i !== index);
+    const id = mode === "edit" ? form.id : slugify(form.name);
+
+    if (mode === "new" && getProgram(id)) {
+      errors = [
+        `“${form.name}” is already on file. Go back and choose Edit a program.`,
+      ];
+      return;
     }
+
+    const result = issueSchema.safeParse({
+      ...form,
+      id,
+      timeline: formatIssueTimeline(runs, offset),
+    });
+
+    if (!result.success) {
+      errors = [...new Set(result.error.issues.map((issue) => issue.message))];
+      return;
+    }
+
+    issueUrl = buildGitHubIssuePrefillUrl(result.data);
+    window.open(issueUrl, "_blank", "noopener");
   }
+
+  const inputClass =
+    "w-full rounded-md border border-zinc-600 bg-zinc-800 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-400 md:text-sm";
+  const labelClass = "mb-1 block text-sm font-medium text-zinc-300";
+  const choiceClass =
+    "flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-800 px-4 py-3 font-medium transition-colors hover:bg-zinc-700";
 </script>
 
 <Application
   id="xcode"
-  className="bg-zinc-900 overflow-hidden text-zinc-100 border border-zinc-700/50 rounded-2xl shadow-2xl mx-auto "
+  className="border border-zinc-700/50 bg-zinc-900 text-zinc-100 md:w-md"
 >
-  <div class="p-8 space-y-8">
-    {#if isLoading}
-      <div class="text-center text-zinc-500 text-base" in:fade>
-        Loading programs...
-      </div>
-    {:else if mode === "choose"}
-      <div class="flex flex-col items-center text-center space-y-6" in:fade>
-        <img src="/favicon.svg" alt="Xcode" class="h-20 w-20" />
-        <h1 class="text-2xl font-semibold text-zinc-100">Dockyard</h1>
-        <p class="text-sm text-zinc-400">Warehouse</p>
-        <div class="space-y-4 w-full max-w-xs">
-          <button
-            onclick={() => resetForm("new")}
-            class="flex items-center justify-center w-full px-4 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-100 text-base font-medium transition"
-          >
-            <Plus class="w-5 h-5 mr-2" />
-            Create New Program
+  <div class="p-6">
+    {#if mode === "choose"}
+      <div class="flex flex-col items-center text-center">
+        <img src={DockyardIcon} alt="" class="size-20" />
+        <h1 class="mt-4 text-xl font-semibold">Add or edit a program</h1>
+        <p class="mt-1 max-w-xs text-sm text-zinc-300">
+          Fill in a form here, then submit it as a GitHub issue for review.
+        </p>
+        <div class="mt-6 w-full max-w-xs space-y-3">
+          <button type="button" class={choiceClass} onclick={() => reset("new")}>
+            <Plus class="size-5" aria-hidden="true" />
+            Add a program
           </button>
           <button
-            onclick={() => resetForm("edit")}
-            class="flex items-center justify-center w-full px-4 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-100 text-base font-medium transition"
+            type="button"
+            class={choiceClass}
+            onclick={() => reset("edit")}
           >
-            <GitBranch class="w-5 h-5 mr-2" />
-            Edit Existing Program
+            <GitBranch class="size-5" aria-hidden="true" />
+            Edit a program
           </button>
         </div>
       </div>
     {:else}
-      <form
-        class="space-y-4"
-        in:fly={{ y: 10, duration: 300, easing: cubicOut }}
+      <button
+        type="button"
+        class="mb-4 text-sm text-blue-300 hover:underline"
+        onclick={() => reset("choose")}
       >
-        <button
-          type="button"
-          onclick={() => resetForm("choose")}
-          class="text-sm text-blue-400 hover:text-blue-300 transition"
-        >
-          ← Back
-        </button>
-        {#if mode === "edit"}
-          <div class="space-y-2">
-            <label
-              for="select-program"
-              class="text-sm text-zinc-300 font-medium"
-            >
-              Select Program
-            </label>
-            <select
-              id="select-program"
-              bind:value={selectedProgramId}
-              onchange={() => handleProgramSelect(selectedProgramId)}
-              class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-            >
-              <option value="">Select a Program</option>
-              {#each programs as prog (prog.id)}
-                <option value={prog.id}>{prog.name}</option>
+        ← Back
+      </button>
+      <h1 class="mb-4 text-xl font-semibold">
+        {mode === "new" ? "Add a program" : "Edit a program"}
+      </h1>
+
+      {#if mode === "edit"}
+        <div class="mb-4">
+          <label for="select-program" class={labelClass}>Program</label>
+          <select
+            id="select-program"
+            bind:value={selectedId}
+            onchange={loadProgram}
+            class={inputClass}
+          >
+            <option value="">Choose a program</option>
+            {#each programs as program (program.id)}
+              <option value={program.id}>{program.name}</option>
+            {/each}
+          </select>
+        </div>
+      {/if}
+
+      {#if mode === "new" || form.id}
+        <form class="space-y-4" onsubmit={save}>
+          {#each fields as field (field.id)}
+            <div>
+              <label for={field.id} class={labelClass}>
+                {field.label}
+                {#if field.optional}
+                  <span class="font-normal text-zinc-400">(optional)</span>
+                {/if}
+              </label>
+              {#if field.type === "textarea"}
+                <textarea
+                  id={field.id}
+                  rows="3"
+                  required={!field.optional}
+                  placeholder={field.placeholder}
+                  bind:value={form[field.id]}
+                  class={inputClass}
+                ></textarea>
+              {:else}
+                <input
+                  id={field.id}
+                  type={field.type}
+                  required={!field.optional}
+                  placeholder={field.placeholder}
+                  bind:value={form[field.id]}
+                  class={inputClass}
+                />
+              {/if}
+            </div>
+          {/each}
+
+          <div>
+            <label for="type" class={labelClass}>Type</label>
+            <select id="type" bind:value={form.type} class={inputClass}>
+              {#each types as type (type)}
+                <option value={type}>
+                  {type === "ysws" ? "YSWS" : "Flagship"}
+                </option>
               {/each}
             </select>
           </div>
-        {/if}
 
-        {#if mode === "new" || (mode === "edit" && formData.id)}
-          {#each formFields as field (field.id)}
-            {#if field.type === "checkbox"}
-              <div class="flex items-center space-x-3">
-                <input
-                  id={field.id}
-                  type="checkbox"
-                  bind:checked={formData[field.id] as boolean}
-                  class="h-5 w-5 text-blue-500 bg-zinc-700 border-zinc-600 rounded focus:ring-2 focus:ring-blue-500"
-                />
-                <label for={field.id} class="text-sm text-zinc-300"
-                  >{field.label}</label
-                >
-              </div>
-            {:else}
-              <div class="space-y-2">
-                <label
-                  for={field.id}
-                  class="block text-sm text-zinc-300 font-medium"
-                >
-                  {field.label}
-                </label>
-                {#if field.type === "select"}
-                  <select
-                    id={field.id}
-                    bind:value={formData[field.id]}
-                    class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-                  >
-                    {#each field.options as opt (opt)}
-                      <option value={opt}>{opt}</option>
-                    {/each}
-                  </select>
-                {:else if field.type === "textarea"}
-                  <textarea
-                    id={field.id}
-                    rows="3"
-                    bind:value={formData[field.id]}
-                    class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 placeholder-zinc-500 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-                  ></textarea>
-                {:else}
-                  <input
-                    id={field.id}
-                    type={field.type}
-                    bind:value={formData[field.id]}
-                    class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 placeholder-zinc-500 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-                  />
-                {/if}
-              </div>
-            {/if}
-          {/each}
+          <label class="flex items-center gap-3 text-sm text-zinc-300">
+            <input type="checkbox" bind:checked={form.draft} class="size-5" />
+            Draft: keep it off the public list for now
+          </label>
 
-          <div class="space-y-2">
-            <label
-              for="timeline"
-              class="block text-sm text-zinc-300 font-medium">Timeline</label
-            >
-            <!-- Timezone selector for timeline entries -->
-            <div class="space-y-2">
-              <label
-                for="timezone"
-                class="block text-sm text-zinc-300 font-medium">Timezone</label
+          <fieldset class="space-y-3">
+            <legend class={labelClass}>Dates</legend>
+            <div>
+              <label for="offset" class="mb-1 block text-xs text-zinc-400"
+                >UTC offset</label
               >
-              <select
-                id="timezone"
-                bind:value={timezone}
-                class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-              >
-                {#each timezoneOptions as tz (tz)}
-                  <option value={tz}>{tz}</option>
+              <select id="offset" bind:value={offset} class={inputClass}>
+                {#each offsets as value (value)}
+                  <option {value}>{value}</option>
                 {/each}
               </select>
             </div>
-            {#each formData.timeline as entry, index (entry.key)}
-              <div
-                class="grid gap-2 items-end"
-                class:grid-cols-3={formData.timeline.length > 1}
-                class:grid-cols-2={formData.timeline.length <= 1}
-              >
-                <div class="space-y-1">
-                  <label for="start-{index}" class="text-xs text-zinc-400"
-                    >Start</label
+            {#each runs as run, index (run.key)}
+              <div class="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <label
+                    for="start-{run.key}"
+                    class="mb-1 block text-xs text-zinc-400">Start</label
                   >
                   <input
-                    id="start-{index}"
+                    id="start-{run.key}"
                     type="datetime-local"
-                    bind:value={entry.start}
-                    class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
+                    required
+                    bind:value={run.start}
+                    class={inputClass}
                   />
                 </div>
-                <div class="space-y-1">
-                  <label for="end-{index}" class="text-xs text-zinc-400"
-                    >End</label
+                <div>
+                  <label
+                    for="end-{run.key}"
+                    class="mb-1 block text-xs text-zinc-400">End</label
                   >
                   <input
-                    id="end-{index}"
+                    id="end-{run.key}"
                     type="datetime-local"
-                    bind:value={entry.end}
-                    class="w-full px-3 py-2 rounded-md bg-zinc-800 border border-zinc-600 text-zinc-100 shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
+                    required
+                    min={run.start}
+                    bind:value={run.end}
+                    class={inputClass}
                   />
                 </div>
-                {#if index >= 1}
+                {#if runs.length > 1}
                   <button
                     type="button"
-                    onclick={() => removeTimeline(index)}
-                    class="px-2 py-1 text-red-500 hover:text-red-400 text-xs font-medium transition"
+                    class="justify-self-start text-xs font-medium text-red-300 hover:underline"
+                    onclick={() => (runs = runs.filter((r) => r !== run))}
                   >
-                    Remove
+                    Remove dates {index + 1}
                   </button>
                 {/if}
               </div>
             {/each}
             <button
               type="button"
-              onclick={addTimeline}
-              class="mt-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md text-sm font-medium transition"
+              class="rounded-md bg-zinc-800 px-3 py-2 text-sm font-medium transition-colors hover:bg-zinc-700"
+              onclick={() => (runs = [...runs, newRun()])}
             >
-              Add Timeline
+              Add another run
             </button>
+          </fieldset>
+
+          <div role="alert">
+            {#if errors.length > 0}
+              <ul
+                class="space-y-1 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-200"
+              >
+                {#each errors as error (error)}
+                  <li>{error}</li>
+                {/each}
+              </ul>
+            {/if}
           </div>
 
-          <div class="flex space-x-4 pt-4">
-            <button
-              type="button"
-              onclick={handleSave}
-              class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-base font-medium transition"
-            >
-              Save
-            </button>
-          </div>
-        {/if}
-      </form>
+          <button
+            type="submit"
+            class="w-full rounded-md bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700"
+          >
+            Continue on GitHub
+          </button>
+
+          <p role="status" class="text-sm text-zinc-300">
+            {#if issueUrl}
+              Submit the issue in the new tab. A maintainer reviews it before
+              the list changes.
+              <a
+                class="text-blue-300 underline underline-offset-2"
+                href={issueUrl}
+                target="_blank"
+                rel="noopener noreferrer">Open the issue again</a
+              >
+            {/if}
+          </p>
+        </form>
+      {/if}
     {/if}
   </div>
 </Application>

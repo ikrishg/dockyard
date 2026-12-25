@@ -1,17 +1,15 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { apps } from "../config/apps.svelte";
   import Window from "./Window.svelte";
 
-  const { id, className, children } = $props();
+  type Props = { id: string; className?: string; children: Snippet };
 
-  const isOpen = $derived(() => {
-    const app = $apps[id];
-    return app ? app.isOpen : false;
-  });
+  const { id, className, children }: Props = $props();
 </script>
 
-{#if isOpen()}
-  <Window name={id} {className}>
+{#if $apps[id].isOpen}
+  <Window app={$apps[id]} {className}>
     {@render children()}
   </Window>
 {/if}

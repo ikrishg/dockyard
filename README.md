@@ -1,64 +1,72 @@
 <div align="center">
-<div><img src="https://github.com/ikrishg/dockyard/raw/main/src/assets/icon.svg" alt="Dockyard logo" width="96" height="96"></div>
+<div><img src="static/web-app-manifest-192x192.png" alt="Dockyard logo" width="96" height="96"></div>
 <h1>Dockyard</h1>
 <p>The Yard where YSWS Dock.</p>
 </div>
 
-## Features
+Dockyard is a macOS-style desktop for browsing [Hack Club](https://hackclub.com)'s YSWS programs. YSWS means "You Ship, We Ship": teenagers finish a project, and Hack Club sends them something for it.
 
-- [x] Finder - Find YSWS programs.
-- [x] Timer - A countdown to the end of YSWS.
-- [x] Music - House Music Playlist by [Ganesh](https://github.com/Decrescent398).
-- [x] XCode - Forms to add/edit YSWS programs.
+![Dockyard with the Finder window open](static/og.jpg)
 
-## Components
+> [!NOTE]
+> Every program on file ended by August 31, 2025. For what is open now, see [hackclub.com/programs](https://hackclub.com/programs).
 
-### The Dockyard
+## Apps
 
-It is the Web App that runs on the browser. It is a single-page application (SPA) built with SvelteKit.
+- **Finder** lists the programs, with filters for status and type.
+- **Clock** counts down to the next start or deadline.
+- **Xcode** has a form to add or edit a program.
+- **Music** plays a house playlist by [Ganesh](https://github.com/Decrescent398).
 
-![Preview of Dockyard](https://github.com/user-attachments/assets/ba232b70-f9c1-4eec-8f2f-b835c69f850e)
+## How it fits together
 
-It is live and accessible with Vercel at [dockyard.krishg.com](https://dockyard.krishg.com).
+### The site
+
+A single prerendered SvelteKit page, hosted on Vercel at `dockyard.krishg.com`. The programs are bundled into it from `api/data`, so it does not call the API.
 
 ### The API
 
-It is a bunch of static JSON files that are used to store the data of the YSWS programs. It can sourced by Raw GitHub File links in the `api` folder.
+Static JSON files, deployed to GitHub Pages at `dockyard-api.krishg.com`:
 
-It is also deployed to GitHub Pages at [dockyard-api.krishg.com](https://dockyard-api.krishg.com).
+| What | Path |
+| --- | --- |
+| All published programs | `/data.json` |
+| One program | `/data/{id}.json` |
 
-The endpoints are:
+The same files are also at `https://raw.githubusercontent.com/ikrishg/dockyard/main/api/data.json` and `.../api/data/{id}.json`.
 
-```md
-- ALL YSWS Programs: https://dockyard-api.krishg.com/data.json
-- Singular YSWS Program: https://dockyard-api.krishg.com/data/{id}.json
-```
+`api/data.json` is generated. Edit the files in `api/data`, then run `bun run build:api`.
 
 ### The GitHub Automator
 
-It is a GitHub Action that runs whenever an issue is created with `gh-automator` label. The issue is meant to be created using Dockyard's XCode app. When the issue is approved, the GitHub Action will create a new file in the `api` folder with the data of the YSWS program. A PR will be created and merged automatically.
+1. The Xcode app opens a prefilled GitHub issue.
+2. A maintainer reads it and adds the `gh-automator-approved` label.
+3. A GitHub Action checks the issue, writes `api/data/{id}.json`, then opens and merges a pull request.
+
+The action uses the issue text as it was when the label was added. To pick up a later edit, remove the label and add it again.
 
 ## Development
 
-To run Dockyard, we use `bun` as the package manager and task runner. If you don't have `bun` installed, you can install it from [here](https://bun.sh/docs/installation).
+You need [Bun](https://bun.sh/docs/installation).
 
-To run the Dockyard locally, follow these steps:
+```bash
+git clone https://github.com/ikrishg/dockyard
+cd dockyard
+bun install
+bun run dev
+```
 
-1. Clone the repository:
+Before you open a pull request:
 
-   ```bash
-   git clone https://github.com/ikrishg/dockyard
-   cd dockyard
-   ```
+```bash
+bun run lint
+bun run check
+bun test
+bun run build
+```
 
-1. Install the dependencies:
+To turn on Google Analytics, set `VITE_GA_MEASUREMENT_ID` when building. Without it, no analytics code loads.
 
-   ```bash
-   bun install
-   ```
+## License
 
-1. Start the development server:
-
-   ```bash
-   bun run dev
-   ```
+[MIT](LICENSE)

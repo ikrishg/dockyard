@@ -1,8 +1,13 @@
 import { z } from "zod";
 
-const DateString = z.string().refine((val) => !isNaN(Date.parse(val)), {
-  message: "Invalid date format",
+// Without an offset, a deadline would mean a different moment for every visitor.
+const DateString = z.iso.datetime({
+  offset: true,
+  message: "Use an ISO date and time with a UTC offset",
 });
+
+// These URLs are rendered as links, so only allow web addresses.
+const WebUrl = z.url({ protocol: /^https?$/ });
 
 const dataSchema = z.object({
   name: z.string().describe("The name of the program."),
@@ -28,16 +33,14 @@ const dataSchema = z.object({
       "The WS (We Ship) of the program, which is the reward or outcome."
     ),
   extern: z.object({
-    website: z
-      .url()
+    website: WebUrl
       .or(z.null())
       .describe(
         "The website link for the program. Can be null if not applicable."
       ),
     slack: z
       .object({
-        link: z
-          .url()
+        link: WebUrl
           .describe(
             "The Slack link for the program. This is the link to the channel."
           ),
@@ -61,8 +64,8 @@ const dataSchema = z.object({
       z.object({
         name: z.string(),
         description: z.string(),
-        url: z.url(),
-        image: z.url().describe("Will be used in a masonry grid."),
+        url: WebUrl,
+        image: WebUrl.describe("Will be used in a masonry grid."),
       })
     )
     .default([])

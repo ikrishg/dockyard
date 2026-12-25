@@ -5,7 +5,7 @@ const apiSchema = z.array(
   z.object({
     name: dataSchema.shape.name,
     id: z.string(),
-    status: z.boolean().transform((active) => (active ? "active" : "inactive")),
+    status: z.enum(["active", "inactive"]),
     type: dataSchema.shape.type,
     draft: dataSchema.shape.draft,
     description: dataSchema.shape.description,

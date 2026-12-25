@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -116,18 +115,14 @@
     @apply border-border outline-ring/50;
   }
 
-  :root {
-    @apply **:scroll-smooth;
-  }
-
   body {
     @apply bg-background text-foreground bg-cover bg-center;
-    background-image: url("$/assets/wallpaper-blur.jpg");
-    background-image: url("$/assets/wallpaper.jpg");
+    background-color: #1d1160;
+    background-image: url("$/assets/wallpaper.webp");
     cursor: url("$/assets/cursors/Default.svg"), auto;
 
     & > div {
-      @apply min-h-screen;
+      @apply min-h-dvh;
       @apply flex flex-col;
 
       & > main {
@@ -138,8 +133,9 @@
 
   a,
   button,
-  input,
+  label:has(input),
   select,
+  input[type="checkbox"],
   .cursor-pointer {
     cursor: url("$/assets/cursors/Click.svg"), pointer;
   }
@@ -148,18 +144,8 @@
     cursor: url("$/assets/cursors/Default.svg"), auto;
   }
 
-  .font-menubar {
-    text-shadow: 0px 0.5px 1px rgba(0, 0, 0, 0.1),
-      0px 1px 3px rgba(0, 0, 0, 0.3);
-  }
-
-  .window {
-    @apply rounded-lg bg-blend-multiply;
-    box-shadow: 0px 36px 100px 0px rgba(0, 0, 0, 0.4),
-      0px 0px 3px 0px rgba(0, 0, 0, 0.55);
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    perspective: 1000px;
-    z-index: 1000;
+  :focus-visible {
+    outline: 2px solid oklch(0.8 0.12 250);
+    outline-offset: 2px;
   }
 }

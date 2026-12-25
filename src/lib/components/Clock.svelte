@@ -1,92 +1,72 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { apiBaseUrl, type DataListElement } from "$/lib/config/api";
+  import { getPrograms } from "$/lib/config/api";
+  import { apps } from "$/lib/config/apps.svelte";
   import Application from "./Application.svelte";
 
-  let data = $state<DataListElement[]>([]);
-  let isLoading = $state(true);
   let now = $state(new Date());
 
-  let interval: ReturnType<typeof setInterval>;
+  const isVisible = $derived($apps.clock.isOpen && !$apps.clock.isMinimized);
 
-  onMount(() => {
-    const url = apiBaseUrl;
-    url.pathname = "/data.json";
+  $effect(() => {
+    if (!isVisible) return;
 
-    fetch(url.toString())
-      .then((response) => response.json())
-      .then((json) => {
-        const now = new Date();
-        data = (json as DataListElement[])
-          .filter((item) => new Date(item.end).getTime() > now.getTime())
-          .sort(
-            (a, b) => new Date(a.end).getTime() - new Date(b.end).getTime()
-          );
-        isLoading = false;
+    now = new Date();
+    const interval = setInterval(() => (now = new Date()), 1000);
+    return () => clearInterval(interval);
+  });
+
+  const countdowns = $derived(
+    getPrograms(now)
+      .map((program) => {
+        const start = new Date(program.start);
+        const isUpcoming = start > now;
+        const target = isUpcoming ? start : new Date(program.end);
+        return {
+          id: program.id,
+          name: program.name,
+          label: isUpcoming ? "Starts in" : "Ends in",
+          left: target.getTime() - now.getTime(),
+        };
       })
-      .catch((error) => {
-        console.error("Error fetching data:", error);
-        isLoading = false;
-      });
+      .filter(({ left }) => left > 0)
+      .sort((a, b) => a.left - b.left)
+  );
 
-    interval = setInterval(() => {
-      now = new Date();
-    }, 1000);
-  });
+  function formatLeft(ms: number) {
+    const seconds = Math.floor(ms / 1000);
+    const days = Math.floor(seconds / 86_400);
+    const hours = Math.floor(seconds / 3600) % 24;
+    const minutes = Math.floor(seconds / 60) % 60;
 
-  onDestroy(() => {
-    clearInterval(interval);
-  });
-
-  const calculateTimeLeft = (endDate: Date) => {
-    const difference = new Date(endDate).getTime() - now.getTime();
-
-    if (difference <= 0) {
-      return "ENDED";
-    }
-
-    const days = Math.floor(difference / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
-    const minutes = Math.floor((difference / 1000 / 60) % 60);
-    const seconds = Math.floor((difference / 1000) % 60);
-
-    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
-  };
+    return `${days}d ${hours}h ${minutes}m ${seconds % 60}s`;
+  }
 </script>
 
 <Application
   id="clock"
-  className="bg-black/80 backdrop-blur-2xl overflow-hidden text-white border border-zinc-700/50"
+  className="border border-zinc-700/50 bg-black/85 text-white backdrop-blur-2xl"
 >
-  <div class="flex flex-col h-full" in:fade>
-    <div class="p-4 border-b border-zinc-800/50">
-      <h1 class="text-2xl font-bold text-orange-500">YSWS Timer</h1>
-    </div>
-    {#if isLoading}
-      <div class="flex items-center justify-center h-full">
-        <p>Loading...</p>
-      </div>
+  <h1
+    class="border-b border-zinc-800 p-4 text-xl font-semibold text-orange-400"
+  >
+    YSWS Timer
+  </h1>
+  <ul class="divide-y divide-zinc-800">
+    {#each countdowns as countdown (countdown.id)}
+      <li class="flex items-baseline justify-between gap-8 p-4">
+        <p>{countdown.name}</p>
+        <p class="text-right">
+          <span class="text-xs text-zinc-400">{countdown.label}</span>
+          <span class="ml-1 text-lg font-light tabular-nums"
+            >{formatLeft(countdown.left)}</span
+          >
+        </p>
+      </li>
     {:else}
-      <div class="overflow-y-auto flex-1">
-        <ul class="divide-y divide-zinc-800/50">
-          {#each data as event (event.name)}
-            <li class="p-4" in:fly={{ y: 20, duration: 300, easing: cubicOut }}>
-              <div class="flex justify-between items-baseline gap-4">
-                <div>
-                  <p>{event.name}</p>
-                </div>
-                <div class="text-right flex-shrink-0 pl-4">
-                  <p class="text-lg font-light font-mono">
-                    {calculateTimeLeft(new Date(event.end))}
-                  </p>
-                </div>
-              </div>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
-  </div>
+      <li class="max-w-xs p-4 text-sm text-zinc-300">
+        Nothing to count down to. No program on the list is running or about to
+        start.
+      </li>
+    {/each}
+  </ul>
 </Application>

@@ -1,50 +1,57 @@
 import { writable } from "svelte/store";
-import finderImage from "$/assets/finder.png";
-import musicImage from "$/assets/music.png";
-import xcodeImage from "$/assets/xcode.png";
-import clockImage from "$/assets/clock.png";
+import finderImage from "$/assets/finder.webp";
+import musicImage from "$/assets/music.webp";
+import xcodeImage from "$/assets/xcode.webp";
+import clockImage from "$/assets/clock.webp";
 
 export interface App {
   name: string;
   id: string;
   icon: string;
   isOpen: boolean;
+  /** Hidden but still mounted, so a half-filled form is not lost. */
+  isMinimized: boolean;
+  /** Stacking order. The window used last is on top. */
+  order: number;
   inDock: boolean;
   onDesktop: boolean;
 }
 
 type AppsState = Record<string, App>;
 
+const closed = { isOpen: false, isMinimized: false, order: 0 };
+
 const initialApps: AppsState = {
   finder: {
+    ...closed,
     name: "Finder",
     id: "finder",
     icon: finderImage,
-    isOpen: false,
+    isOpen: true,
     inDock: true,
     onDesktop: false,
   },
   music: {
+    ...closed,
     name: "Music",
     id: "music",
     icon: musicImage,
-    isOpen: false,
     inDock: false,
     onDesktop: true,
   },
   clock: {
+    ...closed,
     name: "Clock",
     id: "clock",
     icon: clockImage,
-    isOpen: false,
     inDock: true,
     onDesktop: false,
   },
   xcode: {
+    ...closed,
     name: "Xcode",
     id: "xcode",
     icon: xcodeImage,
-    isOpen: false,
     inDock: true,
     onDesktop: false,
   },
@@ -52,22 +59,21 @@ const initialApps: AppsState = {
 
 export const apps = writable<AppsState>(initialApps);
 
-export function open(id: string) {
-  apps.update((current) => {
-    if (current[id]) {
-      current[id].isOpen = true;
-    }
+let topOrder = 0;
 
-    return { ...current };
-  });
-}
+const patch = (id: string, change: Partial<App>) =>
+  apps.update((current) => ({
+    ...current,
+    [id]: { ...current[id], ...change },
+  }));
 
-export function minimize(id: string) {
-  apps.update((current) => {
-    if (current[id]) {
-      current[id].isOpen = false;
-    }
+/** Open an app, or bring it back to the front if it is already open. */
+export const open = (id: string) =>
+  patch(id, { isOpen: true, isMinimized: false, order: ++topOrder });
 
-    return { ...current };
-  });
-}
+export const focus = (id: string) => patch(id, { order: ++topOrder });
+
+export const minimize = (id: string) => patch(id, { isMinimized: true });
+
+export const close = (id: string) =>
+  patch(id, { isOpen: false, isMinimized: false });
