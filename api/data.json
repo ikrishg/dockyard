@@ -1,24 +1,5 @@
 [
   {
-    "name": "Cider",
-    "id": "cider",
-    "status": "inactive",
-    "type": "ysws",
-    "draft": false,
-    "description": "Create an iOS/MacOS app and receive a $100 Apple Developer account to publish it.",
-    "ys": "iOS/MacOS App",
-    "ws": "$100 Apple Developer Account",
-    "extern": {
-      "website": "https://cider.hackclub.com",
-      "slack": {
-        "link": "https://hackclub.slack.com/archives/C073DTGENJ2",
-        "name": "cider"
-      }
-    },
-    "start": "2025-05-25T00:00:00-04:00",
-    "end": "2025-08-31T23:59:59-04:00"
-  },
-  {
     "name": "Summer of Making",
     "id": "summer-of-making",
     "status": "inactive",
@@ -35,6 +16,25 @@
       }
     },
     "start": "2025-06-21T00:00:00-04:00",
+    "end": "2025-08-31T23:59:59-04:00"
+  },
+  {
+    "name": "Cider",
+    "id": "cider",
+    "status": "inactive",
+    "type": "ysws",
+    "draft": false,
+    "description": "Create an iOS/MacOS app and receive a $100 Apple Developer account to publish it.",
+    "ys": "iOS/MacOS App",
+    "ws": "$100 Apple Developer Account",
+    "extern": {
+      "website": "https://cider.hackclub.com",
+      "slack": {
+        "link": "https://hackclub.slack.com/archives/C073DTGENJ2",
+        "name": "cider"
+      }
+    },
+    "start": "2025-05-25T00:00:00-04:00",
     "end": "2025-08-31T23:59:59-04:00"
   },
   {
@@ -190,22 +190,22 @@
     "end": "2025-07-16T23:59:59-04:00"
   },
   {
-    "name": "Gamefolio",
-    "id": "gamefolio",
+    "name": "Converge",
+    "id": "converge",
     "status": "inactive",
     "type": "ysws",
     "draft": false,
-    "description": "You Ship: Make your portfolio site in the style of your favorite game\nWe Ship: $20 grant card which can be spent on either domains or hosting.",
-    "ys": "A portfolio site with a game theme",
-    "ws": "$20 grant for domains or hosting",
+    "description": "Build bots, win prizes",
+    "ys": "Discord/Slack/Telegram/Signal Bot",
+    "ws": "Multiple Prizes",
     "extern": {
-      "website": "https://gamefolio.hackclub.dev",
+      "website": "https://converge.hackclub.com",
       "slack": {
-        "link": "https://hackclub.slack.com/archives/C08RT4C2485",
-        "name": "gamefolio"
+        "link": "https://hackclub.slack.com/archives/C091UF79VDM",
+        "name": "converge"
       }
     },
-    "start": "2025-06-25T00:00:00-04:00",
+    "start": "2025-06-24T00:00:00-04:00",
     "end": "2025-07-15T23:59:59-04:00"
   },
   {
@@ -228,22 +228,22 @@
     "end": "2025-07-15T23:59:59-04:00"
   },
   {
-    "name": "Converge",
-    "id": "converge",
+    "name": "Gamefolio",
+    "id": "gamefolio",
     "status": "inactive",
     "type": "ysws",
     "draft": false,
-    "description": "Build bots, win prizes",
-    "ys": "Discord/Slack/Telegram/Signal Bot",
-    "ws": "Multiple Prizes",
+    "description": "You Ship: Make your portfolio site in the style of your favorite game\nWe Ship: $20 grant card which can be spent on either domains or hosting.",
+    "ys": "A portfolio site with a game theme",
+    "ws": "$20 grant for domains or hosting",
     "extern": {
-      "website": "https://converge.hackclub.com",
+      "website": "https://gamefolio.hackclub.dev",
       "slack": {
-        "link": "https://hackclub.slack.com/archives/C091UF79VDM",
-        "name": "converge"
+        "link": "https://hackclub.slack.com/archives/C08RT4C2485",
+        "name": "gamefolio"
       }
     },
-    "start": "2025-06-24T00:00:00-04:00",
+    "start": "2025-06-25T00:00:00-04:00",
     "end": "2025-07-15T23:59:59-04:00"
   },
   {
